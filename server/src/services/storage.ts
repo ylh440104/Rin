@@ -108,11 +108,13 @@ export function BlobService(): Hono {
         }
         // Serve repeat views from the nearest Cloudflare colo: a cache hit
         // never runs the bucket round trip and does not bill a Worker request.
-        const cache = caches.default;
+        const cache = typeof caches !== "undefined"
+            ? (caches as unknown as { default: Cache }).default
+            : null;
         // Range requests must keep streaming straight from the origin.
         const cacheable = !c.req.header("range");
         const cacheKey = cacheable ? new Request(c.req.url, { method: "GET" }) : null;
-        if (cacheKey) {
+        if (cache && cacheKey) {
             try {
                 const hit = await cache.match(cacheKey);
                 if (hit) {
@@ -140,7 +142,7 @@ export function BlobService(): Hono {
                 status: response.status,
                 headers,
             });
-            if (cacheKey && result.status === 200) {
+            if (cache && cacheKey && result.status === 200) {
                 c.executionCtx.waitUntil(cache.put(cacheKey, result.clone()).catch(() => undefined));
             }
             return result;
