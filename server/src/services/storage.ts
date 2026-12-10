@@ -100,31 +100,54 @@ function buildPublicObjectHeaders(source: Headers) {
 
 export function BlobService(): Hono {
     const app = new Hono();
-
     app.get("/*", async (c: AppContext) => {
         const env = c.get("env");
         const key = c.req.path.replace(/^\/blob\/?/, "");
-
         if (!key) {
             return c.text("Blob key is required", 400);
         }
-
+        // Serve repeat views from the nearest Cloudflare colo: a cache hit
+        // never runs the bucket round trip and does not bill a Worker request.
+        const cache = caches.default;
+        // Range requests must keep streaming straight from the origin.
+        const cacheable = !c.req.header("range");
+        const cacheKey = cacheable ? new Request(c.req.url, { method: "GET" }) : null;
+        if (cacheKey) {
+            try {
+                const hit = await cache.match(cacheKey);
+                if (hit) {
+                    const hitHeaders = new Headers(hit.headers);
+                    hitHeaders.set("X-Blob-Cache", "HIT");
+                    return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+                }
+            } catch (error) {
+                // A broken cache must never break the response path.
+                console.error("Blob cache lookup failed:", error);
+            }
+        }
         try {
             const response = await profileAsync(c, "blob_fetch", () => getStorageObject(env, decodeURIComponent(key)));
-
             if (!response) {
                 return c.text("Not found", 404);
             }
-
-            return new Response(response.body, {
+            const headers = buildPublicObjectHeaders(response.headers);
+            const currentCacheControl = headers.get("Cache-Control");
+            if (!currentCacheControl || /no-store|no-cache|private/i.test(currentCacheControl)) {
+                headers.set("Cache-Control", "public, max-age=31536000, immutable");
+            }
+            headers.set("X-Blob-Cache", "MISS");
+            const result = new Response(response.body, {
                 status: response.status,
-                headers: buildPublicObjectHeaders(response.headers),
+                headers,
             });
+            if (cacheKey && result.status === 200) {
+                c.executionCtx.waitUntil(cache.put(cacheKey, result.clone()).catch(() => undefined));
+            }
+            return result;
         } catch (error) {
             console.error("Blob fetch failed:", error);
             return c.text("Blob fetch failed", 500);
         }
     });
-
     return app;
 }
