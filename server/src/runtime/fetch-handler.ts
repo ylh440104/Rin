@@ -1,5 +1,5 @@
 import { getApp } from "./app-instance";
-import { handleAgentReport, handleAgentTrack, isAgentReportPath, isAgentTrackPath } from "./agent-track";
+import { handleAgentPixel, handleAgentReport, handleAgentTrack, isAgentPixelPath, isAgentReportPath, isAgentTrackPath, recordVisitEvent } from "./agent-track";
 
 const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml)$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
@@ -77,6 +77,9 @@ export async function handleFetch(
   if (isAgentReportPath(pathname)) {
     return handleAgentReport(request, env);
   }
+  if (isAgentPixelPath(pathname)) {
+    return handleAgentPixel(request, env);
+  }
   if (isRootFeedRequest(pathname)) {
     return getApp().fetch(request, env, executionContext);
   }
@@ -102,6 +105,10 @@ export async function handleFetch(
 
   const indexResponse = await serveSpaEntry(request, env);
   if (indexResponse) {
+    const visit = recordVisitEvent(request, env, "page");
+    if (executionContext) {
+      executionContext.waitUntil(visit);
+    }
     return indexResponse;
   }
 

@@ -34,7 +34,7 @@ export function AgentVisitsService(): Hono {
             ).run();
 
             const visits = await env.DB.prepare(
-                "SELECT id, ip, country, asn, as_org, colo, city, region, query, bot_class, user_agent, referer, created_at FROM agent_visits ORDER BY id DESC LIMIT 300"
+                "SELECT id, ip, country, asn, as_org, colo, city, region, query, bot_class, endpoint, user_agent, referer, created_at FROM agent_visits ORDER BY id DESC LIMIT 300"
             ).all();
             const reports = await env.DB.prepare(
                 "SELECT id, ip, country, asn, as_org, bot_class, query, model, operator, task, extra, user_agent, created_at FROM agent_reports ORDER BY id DESC LIMIT 300"
@@ -49,7 +49,7 @@ export function AgentVisitsService(): Hono {
 <td class="ip">${esc(r.ip)}</td>
 <td>${esc(r.country)}</td>
 <td>${esc(r.asn)}</td>
-<td class="ua">${esc(r.as_org)}<br><span class="badge">${esc(r.bot_class)}</span></td>
+<td class="ua">${esc(r.as_org)}<br><span class="badge">${esc(r.bot_class)}</span> <span class="badge">${esc(r.endpoint)}</span></td>
 <td>${esc(r.colo)} ${esc(r.city)} ${esc(r.region)}</td>
 <td class="ua">${esc(r.query)}</td>
 <td class="ua">${esc(r.user_agent)}</td>
@@ -96,7 +96,7 @@ a{color:#7aa2f7}
 
 <h2>Visits · agent_visits</h2>
 <table>
-<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>asn</th><th>org / bot</th><th>colo</th><th>query</th><th>user-agent</th><th>referer</th></tr></thead>
+<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>asn</th><th>org / bot / endpoint</th><th>colo</th><th>query</th><th>user-agent</th><th>referer</th></tr></thead>
 <tbody>${visitRows || `<tr><td colspan="10" class="empty">no visits yet</td></tr>`}</tbody>
 </table>
 
