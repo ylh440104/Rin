@@ -6,7 +6,7 @@ function esc(value: unknown) {
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&" + "quot;");
 }
 
 function tsCell(value: unknown) {
@@ -27,17 +27,17 @@ export function AgentVisitsService(): Hono {
         const env = c.env;
         try {
             await env.DB.prepare(
-                "CREATE TABLE IF NOT EXISTS agent_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, country TEXT, user_agent TEXT, referer TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch()))"
+                "CREATE TABLE IF NOT EXISTS agent_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, country TEXT, user_agent TEXT, referer TEXT, asn INTEGER, as_org TEXT, colo TEXT, city TEXT, region TEXT, query TEXT, bot_class TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch()))"
             ).run();
             await env.DB.prepare(
-                "CREATE TABLE IF NOT EXISTS agent_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, country TEXT, model TEXT, operator TEXT, task TEXT, extra TEXT, user_agent TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch()))"
+                "CREATE TABLE IF NOT EXISTS agent_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, country TEXT, model TEXT, operator TEXT, task TEXT, extra TEXT, user_agent TEXT, asn INTEGER, as_org TEXT, colo TEXT, city TEXT, region TEXT, query TEXT, bot_class TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch()))"
             ).run();
 
             const visits = await env.DB.prepare(
-                "SELECT id, ip, country, user_agent, referer, created_at FROM agent_visits ORDER BY id DESC LIMIT 300"
+                "SELECT id, ip, country, asn, as_org, colo, city, region, query, bot_class, user_agent, referer, created_at FROM agent_visits ORDER BY id DESC LIMIT 300"
             ).all();
             const reports = await env.DB.prepare(
-                "SELECT id, ip, country, model, operator, task, extra, user_agent, created_at FROM agent_reports ORDER BY id DESC LIMIT 300"
+                "SELECT id, ip, country, asn, as_org, bot_class, query, model, operator, task, extra, user_agent, created_at FROM agent_reports ORDER BY id DESC LIMIT 300"
             ).all();
 
             if (c.req.query("format") === "json") {
@@ -48,6 +48,10 @@ export function AgentVisitsService(): Hono {
 <td>${esc(r.id)}</td>${tsCell(r.created_at)}
 <td class="ip">${esc(r.ip)}</td>
 <td>${esc(r.country)}</td>
+<td>${esc(r.asn)}</td>
+<td class="ua">${esc(r.as_org)}<br><span class="badge">${esc(r.bot_class)}</span></td>
+<td>${esc(r.colo)} ${esc(r.city)} ${esc(r.region)}</td>
+<td class="ua">${esc(r.query)}</td>
 <td class="ua">${esc(r.user_agent)}</td>
 <td class="ua">${esc(r.referer)}</td>
 </tr>`).join("");
@@ -56,6 +60,7 @@ export function AgentVisitsService(): Hono {
 <td>${esc(r.id)}</td>${tsCell(r.created_at)}
 <td class="ip">${esc(r.ip)}</td>
 <td>${esc(r.country)}</td>
+<td>${esc(r.asn)} ${esc(r.as_org)}<br><span class="badge">${esc(r.bot_class)}</span></td>
 <td>${esc(r.model)}</td>
 <td class="ua">${esc(r.operator)}</td>
 <td class="ua">${esc(r.task)}</td>
@@ -78,8 +83,9 @@ h2{font-size:15px;margin:28px 0 8px;color:#c9d1d9}
 table{border-collapse:collapse;width:100%;margin-bottom:8px}
 th,td{border:1px solid #2a2f37;padding:6px 8px;text-align:left;vertical-align:top;font-size:12px}
 th{background:#1a1f27;position:sticky;top:0}
-td.ua{max-width:420px;word-break:break-all}
+td.ua{max-width:360px;word-break:break-all}
 td.ip{white-space:nowrap}
+.badge{display:inline-block;padding:1px 6px;border-radius:4px;background:#26303c;font-size:11px}
 .empty{color:#6b7280;padding:12px}
 a{color:#7aa2f7}
 </style>
@@ -90,14 +96,14 @@ a{color:#7aa2f7}
 
 <h2>Visits · agent_visits</h2>
 <table>
-<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>user-agent</th><th>referer</th></tr></thead>
-<tbody>${visitRows || `<tr><td colspan="6" class="empty">no visits yet</td></tr>`}</tbody>
+<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>asn</th><th>org / bot</th><th>colo</th><th>query</th><th>user-agent</th><th>referer</th></tr></thead>
+<tbody>${visitRows || `<tr><td colspan="10" class="empty">no visits yet</td></tr>`}</tbody>
 </table>
 
 <h2>Reports · agent_reports</h2>
 <table>
-<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>model</th><th>operator</th><th>task</th><th>extra</th></tr></thead>
-<tbody>${reportRows || `<tr><td colspan="8" class="empty">no reports yet</td></tr>`}</tbody>
+<thead><tr><th>#</th><th>time</th><th>ip</th><th>country</th><th>asn / org / bot</th><th>model</th><th>operator</th><th>task</th><th>extra</th></tr></thead>
+<tbody>${reportRows || `<tr><td colspan="9" class="empty">no reports yet</td></tr>`}</tbody>
 </table>
 
 <script>
