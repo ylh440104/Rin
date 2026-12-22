@@ -1,5 +1,5 @@
 import { getApp } from "./app-instance";
-import { handleAgentTrack, isAgentTrackPath } from "./agent-track";
+import { handleAgentReport, handleAgentTrack, isAgentReportPath, isAgentTrackPath } from "./agent-track";
 
 const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml)$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
@@ -73,6 +73,9 @@ export async function handleFetch(
   const pathname = url.pathname;
   if (isAgentTrackPath(pathname)) {
     return handleAgentTrack(request, env);
+  }
+  if (isAgentReportPath(pathname)) {
+    return handleAgentReport(request, env);
   }
   if (isRootFeedRequest(pathname)) {
     return getApp().fetch(request, env, executionContext);
